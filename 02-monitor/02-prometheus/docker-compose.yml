@@ -1,0 +1,45 @@
+version: "3.8"
+
+services:
+
+  prometheus:
+    image: prom/prometheus:v2.53.4
+    container_name: prometheus
+    restart: always
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./config/prometheus.yml:/etc/prometheus/prometheus.yml
+      - ./data:/prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time=30d"
+    networks:
+      - monitor-net
+
+  node-exporter:
+    image: prom/node-exporter:v1.8.2
+    container_name: node-exporter
+    restart: always
+    # Windows + Docker Desktop 走 WSL2 时,挂 /proc /sys 可以拿到 WSL2 内核指标;
+    # 若需监控 Windows 宿主机本身,需在本机装 windows_exporter 并把下方 9100 换成 host IP:9100。
+    # 为兼容 Windows 文件系统,不再挂 /:rootfs(会被解释成 Windows 根盘,挂载失败或拿到错误指标)。
+    pid: host
+    ports:
+      - "9100:9100"
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+    command:
+      - "--path.procfs=/host/proc"
+      - "--path.sysfs=/host/sys"
+      - "--collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($$|/)"
+    networks:
+      - monitor-net
+
+
+networks:
+  monitor-net:
+    external: true
+    name: monitor-net

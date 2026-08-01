@@ -1,0 +1,29 @@
+services:
+  clickhouse:
+    image: clickhouse/clickhouse-server:22.8
+    container_name: clickhouse
+    restart: unless-stopped
+
+    ports:
+      - "8123:8123"
+      - "9001:9000"
+
+    environment:
+      TZ: Asia/Shanghai
+
+    volumes:
+      - ./data:/var/lib/clickhouse
+      - ./logs:/var/log/clickhouse-server
+      - ./config/config.xml:/etc/clickhouse-server/config.xml
+
+    ulimits:
+      nofile:
+        soft: 262144
+        hard: 262144
+    networks:
+      - monitor-net
+
+networks:
+  monitor-net:
+    external: true
+    name: monitor-net

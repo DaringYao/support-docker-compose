@@ -1,0 +1,47 @@
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+    editable: true
+
+  - name: Loki
+    uid: loki
+    type: loki
+    access: proxy
+    url: http://loki:3100
+    editable: true
+
+  - name: Tempo
+    uid: tempo
+    type: tempo
+    access: proxy
+    url: http://tempo:3200
+    editable: true
+    jsonData:
+      httpMethod: GET
+      tracesToLogsV2:
+        datasourceUid: loki
+        # OTel Loki exporter 实际写入的 label 是 service_name(下划线)与 severity,
+        # default_labels_enabled 没有 job 字段所以不会自动写;这里对齐实际标签名。
+        tags: ['service_name', 'severity']
+      serviceMap:
+        datasourceUid: prometheus
+      nodeGraph:
+        enabled: true
+
+  - name: ClickHouse
+    uid: clickhouse
+    type: grafana-clickhouse-datasource
+    access: proxy
+    url: clickhouse:9000
+    editable: true
+    jsonData:
+      defaultDatabase: otel
+      port: 9000
+      username: default
+      tlsSkipVerify: true

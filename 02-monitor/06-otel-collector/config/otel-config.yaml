@@ -1,0 +1,86 @@
+receivers:
+
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133
+  pprof:
+    endpoint: 0.0.0.0:1777
+  basicauth/openobserve:
+    client_auth:
+      username: ${env:ZO_ROOT_USER_EMAIL}
+      password: ${env:ZO_ROOT_USER_PASSWORD}
+
+processors:
+  batch:
+    timeout: 5s
+    send_batch_size: 1024
+exporters:
+  otlp/tempo:
+    endpoint: tempo:4317
+    tls:
+      insecure: true
+  prometheus:
+    endpoint: 0.0.0.0:8888
+  loki:
+    endpoint: http://loki:3100/loki/api/v1/push
+    default_labels_enabled:
+      exporter: false
+      service: true
+      severity: true
+  clickhouse:
+    # 必须与 Grafana 数据源的 defaultDatabase 保持一致,否则 Grafana 查不到 trace 表
+    database: otel
+    endpoint: tcp://clickhouse:9000
+    traces_table_name: otel_traces
+    logs_table_name: ""
+    metrics_table_name: ""
+    ttl: 168h
+    create_schema: true
+    timeout: 10s
+  otlphttp/openobserve:
+    endpoint: http://openobserve:5080/api/default/otlp
+    auth:
+      authenticator: basicauth/openobserve
+    encoding: proto
+
+service:
+  telemetry:
+    logs:
+      level: info
+  extensions:
+    - health_check
+    - pprof
+    - basicauth/openobserve
+  pipelines:
+    traces:
+      receivers:
+        - otlp
+      processors:
+        - batch
+      exporters:
+        - otlp/tempo
+        - clickhouse
+        - otlphttp/openobserve
+    metrics:
+      receivers:
+        - otlp
+      processors:
+        - batch
+      exporters:
+        - prometheus
+        - otlphttp/openobserve
+    logs:
+      receivers:
+        - otlp
+      processors:
+        - batch
+      exporters:
+        - loki
+        - otlphttp/openobserve

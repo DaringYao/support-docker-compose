@@ -1,0 +1,72 @@
+services:
+
+  banyandb:
+    profiles:
+      - "banyandb"
+    image: ghcr.io/apache/skywalking-banyandb:32055eb1a069a8c6ab93b5e7de5bb72e7bf7dec0
+    container_name: banyandb
+    networks:
+      - demo
+    expose:
+      - 17912
+    ports:
+      - 17913:17913
+    command: standalone --stream-root-path /tmp/stream-data --measure-root-path /tmp/measure-data
+    healthcheck:
+      test: [ "CMD", "sh", "-c", "nc -nz 127.0.0.1 17912" ]
+      interval: 5s
+      timeout: 60s
+      retries: 120
+
+
+  oap:
+    image: ghcr.io/apache/skywalking/oap:f9edc58aef0b5eb50fd5dd477010f55156651858
+    ports:
+      - "11800:11800"
+      - "12800:12800"
+      - "17128:17128"
+    networks:
+      - demo
+    healthcheck:
+      # OAP 镜像（eclipse-temurin JRE）只自带 bash，没有 curl/wget/nc，
+      # 因此改用 bash 内置的 /dev/tcp 来探测查询端口。
+      test: [ "CMD", "bash", "-c", "cat < /dev/null > /dev/tcp/127.0.0.1/12800" ]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      # OAP 启动可能耗时 60-120 秒（BanyanDB schema 安装），
+      # 在此期间不要把失败计入重试预算。
+      start_period: 90s
+    profiles:
+      - "banyandb"
+    container_name: oap
+    depends_on:
+      banyandb:
+        condition: service_healthy
+    environment:
+      SW_HEALTH_CHECKER: default
+      SW_TELEMETRY: prometheus
+      JAVA_OPTS: "-Xms2048m -Xmx2048m"
+      SW_STORAGE: banyandb
+      SW_STORAGE_BANYANDB_TARGETS: banyandb:17912
+
+  # SkyWalking Horizon UI —— 10.5.0 起官方推荐的 Web UI。
+  # 源码：https://github.com/apache/skywalking-horizon-ui
+  # 通过公网 GraphQL/REST 端口（12800）与 OAP 通信，
+  # 并通过 admin-server 访问写接口（UI 模板、runtime-rule、dsl-debugging、status、inspect）。
+  ui:
+    image: ghcr.io/apache/skywalking-horizon-ui:d30321509e49dcde2f76023f9b6dbef4948f8589
+    container_name: ui
+    ports:
+      # Horizon 在容器内监听 8081 端口（HORIZON_SERVER_PORT）。
+      - "8080:8081"
+    networks:
+      - demo
+    volumes:
+      # 后端地址（OAP query/admin/zipkin）以及登录用户信息只能来自该文件，
+      # 这些配置没有对应的环境变量。镜像内置的 HORIZON_CONFIG
+      # 默认指向该文件。
+      - ./config/horizon.yaml:/app/horizon.yaml:ro
+
+networks:
+  demo:

@@ -1,0 +1,29 @@
+# ===================== IDE & 编辑器 =====================
+# IntelliJ IDEA / PyCharm / GoLand 等 JetBrains 系列产品的工作区元数据
+.idea/
+*.iml
+*.iws
+*.ipr
+# VS Code
+.vscode/
+# 操作系统临时文件
+.DS_Store
+Thumbs.db
+
+# ===================== 环境变量 / 凭证 =====================
+# 仓库内只保留 *.env.example 占位,真实的 .env 不入库(避免 Root123@ / Admin@123 等凭证泄漏)
+.env
+.env.local
+.env.*.local
+
+# ===================== Docker 数据 / 日志(容器 bind mount) =====================
+# 这些目录由 docker compose bind mount 到容器,数据量大、动态变化,不应入库
+**/data/
+**/pg_data/
+**/logs/
+**/n8n_data/
+**/n8nEventLog*.log
+
+# ===================== 离线镜像 =====================
+# 99-images/ 下的 .tar 体积大,且按需 docker load 即可,不随仓库走
+*.tar

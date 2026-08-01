@@ -1,0 +1,37 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+
+scrape_configs:
+
+  # Prometheus自身
+  - job_name: prometheus
+
+    static_configs:
+      - targets:
+          - localhost:9090
+
+
+  # Linux服务器指标
+  - job_name: node-exporter
+
+    static_configs:
+      - targets:
+          - node-exporter:9100
+          - 10.0.44.48:9100
+
+  # OTel Collector 自身导出的指标
+  - job_name: otel-collector
+
+    static_configs:
+      - targets:
+          - otel-collector:8888
+
+  # Tempo 内嵌 metrics-generator 暴露的 service-graphs / span-metrics,
+  # Grafana 里 Tempo datasource 的 serviceMap / 节点图依赖这些指标。
+  - job_name: tempo-metrics
+
+    static_configs:
+      - targets:
+          - tempo:3200
